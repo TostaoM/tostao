@@ -1,12 +1,12 @@
-import { Blockfrost, Lucid, Data, Constr } from "https://deno.land/x/lucid@0.8.3/mod.ts";
-import { ConstrPlutusData, DataHash } from "https://deno.land/x/lucid@0.8.3/src/core/wasm_modules/cardano_multiplatform_lib_nodejs/cardano_multiplatform_lib.js";
+import { Blockfrost, Lucid, Data, Constr } from "lucid";
 
 async function performSwap() {
   // Initialize Lucid with Blockfrost API
+  const blockfrostKey = Deno.env.get("BLOCKFROST_API_KEY") ?? "YOUR_BLOCKFROST_API";
   const lucid = await Lucid.new(
     new Blockfrost(
       "https://cardano-mainnet.blockfrost.io/api/v0",
-      "YOUR_BLOCKFROST_API",
+      blockfrostKey,
     ),
     "Mainnet",
   );
@@ -17,7 +17,7 @@ async function performSwap() {
   const botPrivateKey = await Deno.readTextFile(botPrivateKeyFilePath);
 
   // Import the bot wallet using the private key
-  const wallet = await lucid.selectWalletFromPrivateKey(botPrivateKey);
+  await lucid.selectWalletFromPrivateKey(botPrivateKey);
 
   // Get the paymentCredential hash from the wallet address
   const walletAddress = await lucid.wallet.address();
@@ -63,7 +63,7 @@ async function performSwap() {
 
   try {
     const expirationTime = Date.now() + 10800 * 1000; // Set TTL to 3 hours from now
-    const tx = await lucid.newTx().payToContract(cswapAddress, { asHash: Datumswap }, {
+    const tx = await lucid.newTx().payToContract(CONTRACTAddress, { asHash: Datumswap }, {
       lovelace: 1000000n, // Here, you are purchasing 5 ADA of tokens (2 ADA batcher fee + 2 ADA deposit)
     }).validTo(new Date(expirationTime)).complete({ nativeUplc: true });
 
