@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "lib": ["deno.window"],
+    "strict": true
+  },
+  "imports": {
+    "lucid/": "https://deno.land/x/lucid@0.10.1/",
+    "lucid": "https://deno.land/x/lucid@0.10.1/mod.ts"
+  },
+  "tasks": {
+    "dev": "deno run --allow-net --allow-read --allow-write --watch",
+    "start": "deno run --allow-net --allow-read --allow-write",
+    "cache": "deno cache --reload **/*.ts"
+  },
+  "fmt": {
+    "useTabs": false,
+    "lineWidth": 100,
+    "indentWidth": 2,
+    "semiColons": true,
+    "singleQuote": false,
+    "proseWrap": "preserve"
+  },
+  "lint": {
+    "rules": {
+      "tags": ["recommended"]
+    }
+  }
+}
