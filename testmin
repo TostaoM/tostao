@@ -1,11 +1,12 @@
-import { Blockfrost, Lucid, Data, Constr } from "https://deno.land/x/lucid@0.8.3/mod.ts";
+import { Blockfrost, Lucid, Data, Constr } from "lucid";
 
 async function performSwap() {
   // Initialize Lucid with Blockfrost API
+  const blockfrostKey = Deno.env.get("BLOCKFROST_API_KEY") ?? "YOUR_BLOCKFROST_API";
   const lucid = await Lucid.new(
     new Blockfrost(
       "https://cardano-mainnet.blockfrost.io/api/v0",
-      "mainnetBFLQewPEEXwa74qT0kItFUiPKHA0Tfxl",
+      blockfrostKey,
     ),
     "Mainnet",
   );

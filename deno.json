@@ -1,0 +1,13 @@
+{
+  "imports": {
+    "lucid": "https://deno.land/x/lucid@0.10.1/mod.ts"
+  },
+  "tasks": {
+    "cache": "deno cache --lock=deno.lock --lock-write \"datum test\" testmin \"Transaction with metadata\"",
+    "vendor": "deno vendor \"datum test\" testmin \"Transaction with metadata\"",
+    "bundle": "mkdir -p dist && deno bundle --no-check \"datum test\" dist/datum_test.bundle.js && deno bundle --no-check testmin dist/testmin.bundle.js && deno bundle --no-check \"Transaction with metadata\" dist/transaction_with_metadata.bundle.js",
+    "compile:datum": "deno compile --allow-net --allow-env --allow-read --target x86_64-unknown-linux-gnu \"datum test\"",
+    "compile:testmin": "deno compile --allow-net --allow-env --allow-read --target x86_64-unknown-linux-gnu testmin",
+    "compile:txmeta": "deno compile --allow-net --allow-env --allow-read --target x86_64-unknown-linux-gnu \"Transaction with metadata\""
+  }
+}
