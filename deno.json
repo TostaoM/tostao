@@ -1,0 +1,32 @@
+{
+  "imports": {
+    "lucid": "https://deno.land/x/lucid@0.10.1/mod.ts",
+    "lucid/blockfrost": "https://deno.land/x/lucid@0.10.1/mod.ts",
+    "lucid/data": "https://deno.land/x/lucid@0.10.1/mod.ts"
+  },
+  "compilerOptions": {
+    "allowJs": true,
+    "lib": ["deno.window"],
+    "strict": true
+  },
+  "fmt": {
+    "useTabs": false,
+    "lineWidth": 100,
+    "indentWidth": 2,
+    "semiColons": true,
+    "singleQuote": false,
+    "proseWrap": "preserve"
+  },
+  "lint": {
+    "include": ["**/*.ts", "**/*.js"],
+    "exclude": ["**/node_modules/**", "**/.git/**"]
+  },
+  "tasks": {
+    "start": "deno run --allow-net --allow-read --allow-write testmin",
+    "transaction": "deno run --allow-net --allow-read --allow-write \"Transaction with metadata\"",
+    "datum": "deno run --allow-net --allow-read --allow-write \"datum test\"",
+    "dev": "deno run --allow-net --allow-read --allow-write --watch testmin",
+    "bundle": "deno bundle --allow-net --allow-read testmin dist/bundle.js",
+    "check": "deno check **/*.ts"
+  }
+}
