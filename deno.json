@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "lib": ["deno.window"],
+    "strict": true
+  },
+  "importMap": "./import_map.json",
+  "tasks": {
+    "datum-test": "deno run --allow-net --allow-read --allow-env 'datum test'",
+    "testmin": "deno run --allow-net --allow-read --allow-env testmin",
+    "tx-metadata": "deno run --allow-net --allow-read --allow-env 'Transaction with metadata'"
+  },
+  "fmt": {
+    "options": {
+      "lineWidth": 100
+    }
+  },
+  "lint": {
+    "rules": {
+      "tags": ["recommended"]
+    }
+  }
+}

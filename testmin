@@ -1,33 +1,18 @@
-import { Blockfrost, Lucid, Data, Constr } from "https://deno.land/x/lucid@0.8.3/mod.ts";
+import { Data, Constr } from "lucid";
+import { createWallet, getWalletCredentials, withRetry } from "./utils/lucid-client.ts";
 
 async function performSwap() {
-  // Initialize Lucid with Blockfrost API
-  const lucid = await Lucid.new(
-    new Blockfrost(
-      "https://cardano-mainnet.blockfrost.io/api/v0",
-      "mainnetBFLQewPEEXwa74qT0kItFUiPKHA0Tfxl",
-    ),
-    "Mainnet",
-  );
+  // Initialize Lucid with cached connection pooling
+  const lucid = await createWallet("./wallets/Tostao1101.sk");
 
-  // Replace with the path to the bot's private key file
-  const botPrivateKeyFilePath = "./wallets/Tostao1101.sk";
-  // Read the bot's private key from the file
-  const botPrivateKey = await Deno.readTextFile(botPrivateKeyFilePath);
+  // Get wallet credentials efficiently
+  const { paymentCredentialHash, stakeCredentialHash } = await getWalletCredentials(lucid);
 
-  // Import the bot wallet using the private key
-  const wallet = await lucid.selectWalletFromPrivateKey(botPrivateKey);
-
-  // Get the paymentCredential hash from the wallet address
-  const walletAddress = await lucid.wallet.address();
-  const { paymentCredential } = lucid.utils.getAddressDetails(walletAddress);
-  const paymentCredentialHash = paymentCredential?.hash;
-
-  // Replace undefined with your known stake credential hash
-  const stakeCredentialHash = "a8bda3e68eb5a7255baeb8f36fa4e302ba48b69eff5de72e81259d5f";
+  // Fallback stake credential hash if not available
+  const finalStakeCredentialHash = stakeCredentialHash || Deno.env.get("STAKE_CREDENTIAL_HASH") || "a8bda3e68eb5a7255baeb8f36fa4e302ba48b69eff5de72e81259d5f";
 
   console.log("Payment Credential Hash:", paymentCredentialHash);
-  console.log("Stake Credential Hash:", stakeCredentialHash);
+  console.log("Stake Credential Hash:", finalStakeCredentialHash);
 
   if (!paymentCredentialHash || !stakeCredentialHash) {
     console.error("Could not retrieve paymentCredential and/or stakeCredential hashes.");
@@ -35,7 +20,7 @@ async function performSwap() {
   }
 
   // The MinSwap contract address
-  const minswapAddress = "addr1zxn9efv2f6w82hagxqtn62ju4m293tqvw0uhmdl64ch8uw6j2c79gy9l76sdg0xwhd7r0c0kna0tycz4y5s6mlenh8pq6s3z70"; // Replace with the MinSwap contract address
+  const minswapAddress = Deno.env.get("MINSWAP_ADDRESS") || "addr1zxn9efv2f6w82hagxqtn62ju4m293tqvw0uhmdl64ch8uw6j2c79gy9l76sdg0xwhd7r0c0kna0tycz4y5s6mlenh8pq6s3z70";
 
   // Define the metadata for the transaction
   const metaData = { msg: ["Minswap: Swap Exact In Order"] };
@@ -44,9 +29,9 @@ async function performSwap() {
   const DatumMinswap = Data.to(
     new Constr(0,[
       new Constr(0,[new Constr(0,[paymentCredentialHash]), // pubKey Of Sender Wallet
-        new Constr(0,[new Constr(0,[new Constr(0, [stakeCredentialHash])])])]), // StakeKey Of Sender Wallet
+        new Constr(0,[new Constr(0,[new Constr(0, [finalStakeCredentialHash])])])]), // StakeKey Of Sender Wallet
       new Constr(0,[new Constr(0,[paymentCredentialHash]), // pubKey Of Receiver Wallet
-        new Constr(0,[new Constr(0,[new Constr(0, [stakeCredentialHash])])])]), // StakeKey Of Receiver Wallet
+        new Constr(0,[new Constr(0,[new Constr(0, [finalStakeCredentialHash])])])]), // StakeKey Of Receiver Wallet
       new Constr(1,[]),
       new Constr(0,[new Constr(0,["ddd67bd724cecc1c621006fb2eecb43c8d340b0fbb4c9289a57dc3a9", "47454e5745414c544832"]), 
         BigInt(1438)]), 
@@ -57,16 +42,20 @@ async function performSwap() {
 
 
   try {
-    const expirationTime = Date.now() + 10800 * 1000; // Set TTL to 3 hours from now
-    const tx = await lucid.newTx().payToContract(minswapAddress, { asHash: DatumMinswap }, {
-      lovelace: 6000000n, // Here, you are purchasing 5 ADA of tokens (2 ADA batcher fee + 2 ADA deposit)
-    }).attachMetadata(674, metaData).validTo(new Date(expirationTime)).complete({ nativeUplc: true });
+    // Use retry logic for network operations
+    const txHash = await withRetry(async () => {
+      const expirationTime = Date.now() + 10800 * 1000; // Set TTL to 3 hours from now
+      const tx = await lucid.newTx().payToContract(minswapAddress, { asHash: DatumMinswap }, {
+        lovelace: 6000000n, // Here, you are purchasing 5 ADA of tokens (2 ADA batcher fee + 2 ADA deposit)
+      }).attachMetadata(674, metaData).validTo(new Date(expirationTime)).complete({ nativeUplc: true });
 
-    // Sign the transaction
-    const signedTx = await tx.sign(botPrivateKey).complete();
+      // Sign the transaction
+      const signedTx = await tx.sign().complete();
 
-    // Submit the transaction
-    const txHash = await signedTx.submit();
+      // Submit the transaction
+      return await signedTx.submit();
+    });
+    
     console.log("Transaction submitted. TxHash:", txHash);
   } catch (error) {
     console.error("Error occurred:", error);
