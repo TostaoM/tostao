@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "lucid/": "https://deno.land/x/lucid@0.10.1/",
+    "lucid": "https://deno.land/x/lucid@0.10.1/mod.ts"
+  }
+}

@@ -1,4 +1,5 @@
-import { Blockfrost, Lucid, Tx } from "https://deno.land/x/lucid@0.10.1/mod.ts";
+import { Tx } from "lucid";
+import { createWallet, withRetry } from "./utils/lucid-client.ts";
 
 const wallets = [
   // Add the paths to the wallet private key files here
@@ -7,48 +8,59 @@ const wallets = [
 ];
 
 async function sendTransactionFromWallet(privateKeyPath: string) {
-  const lucid = await Lucid.new(
-    new Blockfrost(
-      "https://cardano-mainnet.blockfrost.io/api/v0",
-      "mainnetBFLQewPEEXwa74qT0kItFUiPKHA0Tfxl",
-    ),
-    "Mainnet",
-  );
+  // Use cached Lucid instance for better performance
+  const lucid = await createWallet(privateKeyPath);
 
-  lucid.selectWalletFromPrivateKey(await Deno.readTextFile(privateKeyPath));
-
-  const metadata = "mamamia"; // Use a simple string as metadata
+  const metadata = Deno.env.get("TX_METADATA") || "mamamia";
+  const recipientAddress = Deno.env.get("RECIPIENT_ADDRESS") || "addr1qycvq797prl6m39p3y287xcu2j05tnnhusrcyf7aq3nl3y2hlpx5nss4msg5e3zhwd6rh2qxkeh6zjmnna8yt69qkurqvk0qtm";
 
   try {
-    const expirationTime = Date.now() + 10800 * 1000; // Set TTL to 1 hour from now
-    const tx: Tx = await lucid.newTx()
-      .payToAddress("addr1qycvq797prl6m39p3y287xcu2j05tnnhusrcyf7aq3nl3y2hlpx5nss4msg5e3zhwd6rh2qxkeh6zjmnna8yt69qkurqvk0qtm", { lovelace: 1000000n })
-      .attachMetadata(674, metadata)
-      .validTo(new Date(expirationTime)) // Set the validTo property with the expiration date
-      .complete();
+    // Use retry logic for improved reliability
+    const txHash = await withRetry(async () => {
+      const expirationTime = Date.now() + 10800 * 1000; // Set TTL to 3 hours from now
+      const tx: Tx = await lucid.newTx()
+        .payToAddress(recipientAddress, { lovelace: 1000000n })
+        .attachMetadata(674, metadata)
+        .validTo(new Date(expirationTime))
+        .complete();
 
-    const signedTx = await tx.sign().complete();
-
-    const txHash = await signedTx.submit();
+      const signedTx = await tx.sign().complete();
+      return await signedTx.submit();
+    });
+    
     console.log(`Transaction from ${privateKeyPath} submitted. TxHash:`, txHash);
   } catch (error) {
-    if (error.message) {
-      console.error(`Error sending transaction from ${privateKeyPath}: ${error.message}`);
-    } else {
-      console.error(`Error sending transaction from ${privateKeyPath}:`, error);
-    }
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error(`Error sending transaction from ${privateKeyPath}: ${errorMessage}`);
+    throw error; // Re-throw to be caught by Promise.allSettled
   }
 }
 
 async function main() {
-  try {
-    // Create an array of promises for sending transactions from all wallets concurrently
-    const promises = wallets.map(sendTransactionFromWallet);
+  // Use Promise.allSettled instead of Promise.all for better error handling
+  // This allows all transactions to be attempted even if some fail
+  const results = await Promise.allSettled(
+    wallets.map(sendTransactionFromWallet)
+  );
 
-    // Use Promise.all to wait for all transactions to complete
-    await Promise.all(promises);
-  } catch (error) {
-    console.error(`Error sending transactions:`, error.message);
+  // Report on results
+  const successful = results.filter(r => r.status === 'fulfilled').length;
+  const failed = results.filter(r => r.status === 'rejected').length;
+
+  console.log(`\nTransaction Summary:`);
+  console.log(`- Successful: ${successful}/${wallets.length}`);
+  console.log(`- Failed: ${failed}/${wallets.length}`);
+
+  // Log failed transactions for debugging
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      console.error(`\nWallet ${wallets[index]} failed:`, result.reason);
+    }
+  });
+
+  // Exit with error code if any failed
+  if (failed > 0) {
+    Deno.exit(1);
   }
 }
 
